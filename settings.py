@@ -4,10 +4,22 @@ import pygame
 
 # --- Grid / tiles ---
 TILE = 28                      # pixel size of one maze cell
-HUD_HEIGHT = 56                # height of the HUD strip below the maze
+HUD_HEIGHT = 82                # height of the HUD strip below the maze
+
+# --- HUD decorative mascot (a Pac-Boy looping the HUD, chased by a ghost) ---
+HUD_LANE_MARGIN = 11           # inset of the mascot's loop from the HUD edge
+HUD_MASCOT_SPEED = 0.10        # loop speed in pixels per millisecond
+HUD_MASCOT_RADIUS = 7
+HUD_GHOST_GAP = 40             # how far behind the ghost trails (pixels of path)
+HUD_DOT_SPACING = 22           # spacing of the dot trail around the loop
+HUD_DOT_RADIUS = 2
 
 # --- Frame timing ---
 FPS = 60
+
+# --- Startup intro (zoom into an arcade cabinet) ---
+INTRO_DURATION_MS = 2600       # length of the opening zoom
+INTRO_EASE = 2.4               # ease-in exponent (higher = slower start, faster end)
 
 # --- Movement speeds (pixels per frame) ---
 # Both should divide TILE evenly so entities land exactly on cell boundaries.

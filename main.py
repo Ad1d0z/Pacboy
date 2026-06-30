@@ -20,9 +20,10 @@ from maze import Maze, WALL, TELEPORT, DOOR, SPAWN, COIN
 from entities import Player, Enemy
 
 # Game states
-ENTER_NAME, CHOOSE_DIFFICULTY, PLAYING, LIFE_LOST, LEVEL_CLEAR, GAME_OVER, WIN = (
-    "enter_name", "choose_difficulty", "playing", "life_lost", "level_clear",
-    "game_over", "win")
+(INTRO, ENTER_NAME, CHOOSE_DIFFICULTY, PLAYING, LIFE_LOST, LEVEL_CLEAR,
+ GAME_OVER, WIN) = (
+    "intro", "enter_name", "choose_difficulty", "playing", "life_lost",
+    "level_clear", "game_over", "win")
 
 
 class Game:
@@ -44,8 +45,10 @@ class Game:
         self.last_entry = None          # the player's most recent saved result
         self.diff_index = S.DIFFICULTY_ORDER.index("MEDIUM")
         self.difficulty = S.DIFFICULTY_ORDER[self.diff_index]
+        self.setup_hud_loop()           # decorative mascot animation
         self.new_run()                  # build a world to sit behind the menus
-        self.state = ENTER_NAME         # start on the name-entry screen
+        self.intro_t = 0                # startup zoom-into-arcade timer
+        self.state = INTRO              # open with the arcade intro
 
     # --- lifecycle ---
     def compute_params(self):
@@ -135,6 +138,9 @@ class Game:
     def handle_input(self, event):
         if event.type != pygame.KEYDOWN:
             return
+        if self.state == INTRO:
+            self.state = ENTER_NAME     # any key skips the intro
+            return
         if self.state == ENTER_NAME:
             self.handle_name_input(event)
             return
@@ -181,6 +187,14 @@ class Game:
 
     # --- update ---
     def update(self, dt):
+        self.tick_hud(dt)               # decorative HUD mascot (all states)
+
+        if self.state == INTRO:
+            self.intro_t += dt
+            if self.intro_t >= S.INTRO_DURATION_MS:
+                self.state = ENTER_NAME
+            return
+
         # Game clock runs through active play (incl. the brief pauses).
         if self.state in (PLAYING, LIFE_LOST, LEVEL_CLEAR):
             self.elapsed_ms += dt
@@ -263,6 +277,10 @@ class Game:
 
     # --- rendering ---
     def draw(self):
+        if self.state == INTRO:
+            self.draw_intro()
+            pygame.display.flip()
+            return
         self.screen.fill(S.COLOR_BG)
         self.draw_maze()
         self.draw_player()
@@ -280,6 +298,90 @@ class Game:
         elif self.state == WIN:
             self.draw_end_screen("YOU WIN!", (120, 255, 120))
         pygame.display.flip()
+
+    # --- startup intro: zoom into an arcade cabinet ---
+    def draw_intro(self):
+        w, h = self.screen.get_size()
+        scene = pygame.Surface((w, h))
+        fx, fy, sw, sh = self.render_cabinet(scene, w, h)
+        p = min(1.0, self.intro_t / S.INTRO_DURATION_MS)
+        eased = p ** S.INTRO_EASE
+        s_end = max(w / sw, h / sh)
+        s = 1.0 + (s_end - 1.0) * eased
+        scaled = pygame.transform.scale(scene, (max(1, int(w * s)), max(1, int(h * s))))
+        self.screen.fill((0, 0, 0))
+        self.screen.blit(scaled, (int(w / 2 - fx * s), int(h / 2 - fy * s)))
+        if p < 0.85:
+            hint = self.small_font.render("press any key to skip", True,
+                                          S.COLOR_HUD_TEXT)
+            self.screen.blit(hint, hint.get_rect(center=(w // 2, h - 16)))
+
+    def render_cabinet(self, scene, w, h):
+        """Draw the arcade cabinet onto `scene`; return its screen-rect focus."""
+        scene.fill((8, 8, 16))
+        cx = w // 2
+
+        body = pygame.Rect(cx - 135, 64, 270, 540)
+        pygame.draw.rect(scene, (44, 32, 96), body, border_radius=26)
+        pygame.draw.rect(scene, S.COLOR_WALL_EDGE, body, width=3, border_radius=26)
+
+        # Marquee.
+        marquee = pygame.Rect(cx - 120, 74, 240, 46)
+        pygame.draw.rect(scene, (12, 12, 28), marquee, border_radius=8)
+        mt = self.font.render("PACBOY", True, S.COLOR_PLAYER)
+        scene.blit(mt, mt.get_rect(center=marquee.center))
+
+        # Monitor bezel + screen (this is the zoom focus).
+        bezel = pygame.Rect(cx - 118, 134, 236, 200)
+        pygame.draw.rect(scene, (10, 10, 10), bezel, border_radius=12)
+        pygame.draw.rect(scene, S.COLOR_TELEPORT, bezel, width=2, border_radius=12)
+        screen_rect = bezel.inflate(-16, -16)
+        pygame.draw.rect(scene, (0, 0, 0), screen_rect)
+        self._draw_cabinet_screen(scene, screen_rect)
+
+        # Slanted control panel with joystick + buttons.
+        panel = pygame.Rect(cx - 130, 348, 260, 64)
+        pygame.draw.rect(scene, (60, 44, 120), panel, border_radius=10)
+        pygame.draw.circle(scene, (20, 20, 20), (cx - 56, 388), 11)
+        pygame.draw.line(scene, (190, 190, 190), (cx - 56, 388), (cx - 56, 368), 5)
+        pygame.draw.circle(scene, (220, 60, 60), (cx - 56, 366), 7)
+        for i, bx in enumerate((cx + 20, cx + 54, cx + 88)):
+            col = (230, 80, 80) if i % 2 == 0 else (90, 200, 90)
+            pygame.draw.circle(scene, col, (bx, 386), 9)
+
+        # Coin slot + label, then legs.
+        pygame.draw.rect(scene, (10, 10, 20), pygame.Rect(cx - 12, 440, 24, 8))
+        ic = self.small_font.render("INSERT COIN", True, S.COLOR_COIN)
+        scene.blit(ic, ic.get_rect(center=(cx, 470)))
+        for lx in (cx - 132, cx + 102):
+            pygame.draw.rect(scene, (28, 20, 64), pygame.Rect(lx, 600, 30, 34))
+
+        return (screen_rect.centerx, screen_rect.centery,
+                screen_rect.width, screen_rect.height)
+
+    def _draw_cabinet_screen(self, scene, rect):
+        """The little game preview shown on the cabinet's monitor."""
+        title = self.font.render("PACBOY", True, S.COLOR_PLAYER)
+        scene.blit(title, title.get_rect(center=(rect.centerx, rect.top + 28)))
+
+        row_y = rect.centery + 28
+        travel = min(1.0, self.intro_t / S.INTRO_DURATION_MS)
+        mx = rect.left + 16 + travel * (rect.width - 32)
+        for i in range(7):
+            dx = rect.left + 22 + i * 28
+            if dx > mx:
+                pygame.draw.circle(scene, S.COLOR_COIN, (int(dx), row_y), 3)
+        # Mascot chomping rightward.
+        r = 9
+        pygame.draw.circle(scene, S.COLOR_PLAYER, (int(mx), row_y), r)
+        opening = 0.18 + 0.22 * abs(math.sin(self.intro_t * 0.02))
+        p1 = (mx + r * math.cos(-opening), row_y + r * math.sin(-opening))
+        p2 = (mx + r * math.cos(opening), row_y + r * math.sin(opening))
+        pygame.draw.polygon(scene, (0, 0, 0), [(mx, row_y), p1, p2])
+        # A trailing ghost.
+        gx = mx - 34
+        if gx > rect.left + 4:
+            self._draw_mini_ghost(int(gx), row_y, S.ENEMY_TYPES[0][1])
 
     def draw_maze(self):
         t = S.TILE
@@ -354,20 +456,98 @@ class Game:
         total = ms // 1000
         return f"{total // 60:02d}:{total % 60:02d}"
 
+    # --- decorative HUD mascot ---
+    def setup_hud_loop(self):
+        """Precompute the rectangular loop the HUD mascot runs around."""
+        m = S.HUD_LANE_MARGIN
+        self.hud_left = m
+        self.hud_right = self.width_px - m
+        self.hud_top = self.height_px + m
+        self.hud_bottom = self.height_px + S.HUD_HEIGHT - m
+        w = self.hud_right - self.hud_left
+        h = self.hud_bottom - self.hud_top
+        # Clockwise segments: (length, start_xy, direction_xy).
+        self._hud_segs = [
+            (w, (self.hud_left, self.hud_top), (1, 0)),    # top, →
+            (h, (self.hud_right, self.hud_top), (0, 1)),   # right, ↓
+            (w, (self.hud_right, self.hud_bottom), (-1, 0)),  # bottom, ←
+            (h, (self.hud_left, self.hud_bottom), (0, -1)),   # left, ↑
+        ]
+        self.hud_perimeter = 2 * (w + h)
+        n = max(1, int(self.hud_perimeter // S.HUD_DOT_SPACING))
+        step = self.hud_perimeter / n
+        self.hud_dot_dist = [i * step for i in range(n)]
+        self.hud_d = 0.0
+        self.hud_lap_eaten = set()
+        self.hud_chomp = 0.0
+
+    def hud_perimeter_pos(self, d):
+        """Map a loop distance to (x, y, direction) around the HUD border."""
+        d %= self.hud_perimeter
+        for length, (sx, sy), (dx, dy) in self._hud_segs:
+            if d <= length:
+                return sx + dx * d, sy + dy * d, (dx, dy)
+            d -= length
+        return self.hud_left, self.hud_top, (1, 0)
+
+    def tick_hud(self, dt):
+        """Advance the decorative mascot; runs every frame in every state."""
+        self.hud_d += S.HUD_MASCOT_SPEED * dt
+        if self.hud_d >= self.hud_perimeter:
+            self.hud_d -= self.hud_perimeter
+            self.hud_lap_eaten.clear()   # dots refill each lap
+        for i, dd in enumerate(self.hud_dot_dist):
+            if dd <= self.hud_d:
+                self.hud_lap_eaten.add(i)
+        self.hud_chomp += dt
+
+    def draw_hud_mascot(self):
+        # Dot trail not yet eaten this lap.
+        for i, dd in enumerate(self.hud_dot_dist):
+            if i in self.hud_lap_eaten:
+                continue
+            x, y, _ = self.hud_perimeter_pos(dd)
+            pygame.draw.circle(self.screen, S.COLOR_COIN,
+                               (int(x), int(y)), S.HUD_DOT_RADIUS)
+        # Ghost trailing behind Pac-Boy.
+        gx, gy, _ = self.hud_perimeter_pos(self.hud_d - S.HUD_GHOST_GAP)
+        self._draw_mini_ghost(int(gx), int(gy), S.ENEMY_TYPES[0][1])
+        # Pac-Boy with a chomping mouth facing the travel direction.
+        px, py, (dx, dy) = self.hud_perimeter_pos(self.hud_d)
+        self._draw_mini_pac(int(px), int(py), dx, dy)
+
+    def _draw_mini_pac(self, cx, cy, dx, dy):
+        r = S.HUD_MASCOT_RADIUS
+        pygame.draw.circle(self.screen, S.COLOR_PLAYER, (cx, cy), r)
+        opening = 0.18 + 0.22 * abs(math.sin(self.hud_chomp * 0.012))
+        base = math.atan2(dy, dx)
+        p1 = (cx + r * math.cos(base - opening), cy + r * math.sin(base - opening))
+        p2 = (cx + r * math.cos(base + opening), cy + r * math.sin(base + opening))
+        pygame.draw.polygon(self.screen, (15, 15, 25), [(cx, cy), p1, p2])
+
+    def _draw_mini_ghost(self, cx, cy, color):
+        r = S.HUD_MASCOT_RADIUS
+        pygame.draw.circle(self.screen, color, (cx, cy - 1), r)
+        pygame.draw.rect(self.screen, color, pygame.Rect(cx - r, cy - 1, 2 * r, r))
+        for ex in (cx - r // 2, cx + r // 2):
+            pygame.draw.circle(self.screen, (255, 255, 255), (ex, cy - 1), 2)
+
     def draw_hud(self):
         y0 = self.height_px
         pygame.draw.rect(self.screen, (15, 15, 25),
                          pygame.Rect(0, y0, self.width_px, S.HUD_HEIGHT))
-        # Top line: Lives / Score / Time.
+        self.draw_hud_mascot()
+
+        # Top line: Lives / Score / Time (inset clear of the mascot loop).
         lives = f"Lives: {self.lives}"
         score = f"Score: {self.score}"
         clock = f"Time: {self.format_time(self.elapsed_ms)}"
         self.screen.blit(self.font.render(lives, True, S.COLOR_HUD_TEXT),
-                         (12, y0 + 6))
+                         (26, y0 + 20))
         self.screen.blit(self.font.render(score, True, S.COLOR_PLAYER),
-                         (self.width_px // 2 - 90, y0 + 6))
+                         (self.width_px // 2 - 90, y0 + 20))
         self.screen.blit(self.font.render(clock, True, S.COLOR_HUD_TEXT),
-                         (self.width_px - 150, y0 + 6))
+                         (self.width_px - 150, y0 + 20))
 
         # Second line: Level/Difficulty / Coins / Cherries / Enemies / POWER.
         lvl = f"Lv{self.level} {self.difficulty}"
@@ -375,18 +555,18 @@ class Game:
         cherries = f"Cherry:{self.maze.cherries_remaining}"
         foes = f"Foes:{len(self.enemies)}/{S.MAX_ENEMIES}"
         self.screen.blit(self.small_font.render(lvl, True, S.COLOR_TELEPORT),
-                         (12, y0 + 34))
+                         (26, y0 + 50))
         self.screen.blit(self.small_font.render(coins, True, S.COLOR_HUD_TEXT),
-                         (118, y0 + 34))
+                         (132, y0 + 50))
         self.screen.blit(self.small_font.render(cherries, True, S.COLOR_CHERRY),
-                         (242, y0 + 34))
+                         (252, y0 + 50))
         self.screen.blit(self.small_font.render(foes, True, S.COLOR_HUD_TEXT),
-                         (350, y0 + 34))
+                         (360, y0 + 50))
         if self.power_timer > 0:
             label = self.small_font.render(
                 f"POWER {self.power_timer / 1000:0.1f}s", True,
                 S.COLOR_FRIGHTENED_FLASH)
-            self.screen.blit(label, (self.width_px - 96, y0 + 34))
+            self.screen.blit(label, (self.width_px - 120, y0 + 50))
 
     # --- overlay helpers ---
     def _dim_background(self):
