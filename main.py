@@ -16,6 +16,7 @@ import pygame
 
 import settings as S
 import scoreboard
+import sound
 from maze import Maze, WALL, TELEPORT, DOOR, SPAWN, COIN
 from entities import Player, Enemy
 
@@ -28,6 +29,7 @@ ENTER_NAME, CHOOSE_DIFFICULTY, PLAYING, LIFE_LOST, LEVEL_CLEAR, GAME_OVER, WIN =
 class Game:
     def __init__(self):
         pygame.init()
+        sound.init()
         pygame.display.set_caption("Pacboy")
         self.maze = Maze()
         self.width_px = self.maze.width * S.TILE
@@ -71,6 +73,7 @@ class Game:
         self.level += 1
         self.params = self.compute_params()
         self.reset_world()
+        sound.play("next")
 
     def reset_world(self):
         """Rebuild the maze/entities for the current level (score etc. kept)."""
@@ -93,6 +96,7 @@ class Game:
         self.player_name = (self.name_input.strip() or "Player")[:S.MAX_NAME_LEN]
         self.difficulty = S.DIFFICULTY_ORDER[self.diff_index]
         self.new_run()
+        sound.play("start")
 
     def on_game_end(self):
         """Record the finished run into the persistent high-score table."""
@@ -201,15 +205,18 @@ class Game:
         self.player.update(dt)
         if self.maze.eat_coin(self.player.col, self.player.row):
             self.score += S.COIN_POINTS
+            sound.play("chomp")
         if self.maze.eat_cherry(self.player.col, self.player.row):
             self.power_timer = self.params["power_ms"]
             self.kill_chain = 0
             self.score += S.CHERRY_POINTS
+            sound.play("cherry")
 
         if self.maze.coins_remaining == 0:
             # Maze cleared — advance to the next (harder) level.
             self.state = LEVEL_CLEAR
             self.state_timer = S.LEVEL_CLEAR_PAUSE_MS
+            sound.play("level")
             return
 
         # Power countdown + frightened state for this frame.
@@ -240,8 +247,10 @@ class Game:
                     self.dead_timers.append(S.ENEMY_RESPAWN_MS)
                     self.score += S.GHOST_POINTS * (2 ** min(self.kill_chain, 3))
                     self.kill_chain += 1
+                sound.play("ghost")
             else:
                 self.lives -= 1
+                sound.play("death")
                 if self.lives <= 0:
                     self.state = GAME_OVER
                     self.on_game_end()
