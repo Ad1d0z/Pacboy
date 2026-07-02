@@ -74,7 +74,7 @@ CHERRY_POINTS = 50             # points per cherry eaten
 GHOST_POINTS = 200             # base points per ghost eaten (doubles per chain)
 
 # --- Cherry power-up ---
-CHERRY_COUNT = 4               # cherries placed in the maze (one per corner)
+CHERRY_COUNT = 4               # cherries placed (four corners, then centre)
 POWER_DURATION_MS = 7000       # how long enemies stay killable after eating one
 POWER_FLASH_MS = 1500          # frightened enemies flash during the final stretch
 ENEMY_RESPAWN_MS = 5000        # delay before a killed enemy returns
@@ -82,8 +82,8 @@ FRIGHT_SPEED = 1               # frightened enemy speed (must divide TILE)
 
 # --- Colors (R, G, B) ---
 COLOR_BG = (0, 0, 0)
-COLOR_WALL = (33, 33, 222)
-COLOR_WALL_EDGE = (88, 88, 255)
+COLOR_WALL = (33, 33, 222)          # fallback; each maze in maze.LAYOUTS has its own
+COLOR_WALL_EDGE = (88, 88, 255)     # fallback edge colour (see maze.LAYOUTS themes)
 COLOR_COIN = (255, 214, 153)
 COLOR_PLAYER = (255, 225, 0)
 COLOR_TELEPORT = (0, 220, 220)

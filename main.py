@@ -400,9 +400,10 @@ class Game:
                 x, y = c * t, r * t
                 if ch == WALL:
                     rect = pygame.Rect(x + 2, y + 2, t - 4, t - 4)
-                    pygame.draw.rect(self.screen, S.COLOR_WALL, rect, border_radius=6)
-                    pygame.draw.rect(self.screen, S.COLOR_WALL_EDGE, rect, width=2,
+                    pygame.draw.rect(self.screen, self.maze.wall_color, rect,
                                      border_radius=6)
+                    pygame.draw.rect(self.screen, self.maze.wall_edge_color, rect,
+                                     width=2, border_radius=6)
                 elif ch == TELEPORT:
                     pygame.draw.rect(self.screen, S.COLOR_TELEPORT,
                                      pygame.Rect(x + 3, y + 3, t - 6, t - 6),
