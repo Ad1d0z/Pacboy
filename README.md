@@ -47,6 +47,19 @@ pip install -r requirements.txt
 python main.py
 ```
 
+## Browser version
+
+`pacboy.html` is a self-contained HTML/JavaScript port of the game — no
+dependencies or assets, just open it in a browser. Sound is synthesized with
+WebAudio and high scores persist in `localStorage`. Handy for embedding in a
+presentation:
+
+```html
+<iframe src="pacboy.html" width="600" height="690" style="border:0"></iframe>
+```
+
+(Click the game once so it has keyboard focus and sound is unlocked.)
+
 ## Files
 
 | File          | Purpose                                                        |
@@ -56,3 +69,4 @@ python main.py
 | `entities.py` | `Player` and `Enemy` movement (grid-aligned, smooth).          |
 | `settings.py` | Tunable constants (sizes, speeds, colors, timings).            |
 | `scoreboard.py` | Load/save the persistent high-score table (`scores.json`).   |
+| `pacboy.html` | Self-contained browser port of the whole game.                 |
